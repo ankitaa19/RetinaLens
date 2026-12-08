@@ -1,0 +1,1 @@
+{"seed":41,"size":96,"batch":4,"workers":0,"epochs":1,"freeze_epochs":1,"patience":1,"lr":0.001,"backbone":"mobile","multimodal":false,"enhanced":false,"pretrained":false,"smoke":true,"limit_per_class":4,"optimizer":"adamw","ordinal_weight":0}

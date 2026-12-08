@@ -1,0 +1,21 @@
+{
+  "candidate_versions": [
+    "mobile-baseline",
+    "mobile-enhanced",
+    "mobile-multimodal",
+    "efficient-baseline",
+    "efficient-enhanced",
+    "efficient-multimodal",
+    "resnet-baseline",
+    "resnet-enhanced",
+    "resnet-multimodal"
+  ],
+  "max_cpu_p95_ms": 100.0,
+  "referable_grade": 2,
+  "severe_grades": [
+    3,
+    4
+  ],
+  "minimum_confidence_coverage": 0.75,
+  "dataset_version": "v2"
+}

@@ -1,0 +1,67 @@
+stages:
+  integrity_v2:
+    cmd: python -m retinaiq.integrity
+    deps:
+      - data/raw
+      - data/manifests/splits.csv
+      - retinaiq/integrity.py
+      - retinaiq/study.py
+      - retinaiq/images.py
+      - retinaiq/models.py
+    outs:
+      - data/manifests-v2:
+          cache: false
+      - artifacts/integrity-v2/candidate-scores.csv:
+          cache: false
+  figures_v2:
+    cmd: PYTHONPATH=. python scripts/visualize_integrity.py
+    deps:
+      - data/raw/train_images
+      - data/manifests-v2
+      - artifacts/integrity-v2/candidate-scores.csv
+      - scripts/visualize_integrity.py
+      - retinaiq/images.py
+    outs:
+      - artifacts/integrity-v2/dataset-eda.png:
+          cache: false
+      - artifacts/integrity-v2/pair-review.png:
+          cache: false
+      - artifacts/integrity-v2/representative-pairs.csv:
+          cache: false
+      - artifacts/integrity-v2/preprocessing.png:
+          cache: false
+    metrics:
+      - artifacts/integrity-v2/dataset.json:
+          cache: false
+  majority_v2:
+    cmd: python -m retinaiq.train --manifest data/manifests-v2/splits.csv --config configs/baselines-v2.json --device cpu --baseline majority --out artifacts/runs/majority-v2
+    deps:
+      - data/manifests-v2/splits.csv
+      - configs/dataset-v2.json
+      - configs/baselines-v2.json
+      - retinaiq/train.py
+      - retinaiq/models.py
+      - retinaiq/metrics.py
+      - retinaiq/preflight.py
+    metrics:
+      - artifacts/runs/majority-v2/validation.json:
+          cache: false
+    outs:
+      - artifacts/runs/majority-v2/baseline.json:
+          cache: false
+  clinical_v2:
+    cmd: python -m retinaiq.train --manifest data/manifests-v2/splits.csv --config configs/baselines-v2.json --device cpu --baseline clinical --out artifacts/runs/clinical-v2
+    deps:
+      - data/manifests-v2/splits.csv
+      - configs/dataset-v2.json
+      - configs/baselines-v2.json
+      - retinaiq/train.py
+      - retinaiq/models.py
+      - retinaiq/metrics.py
+      - retinaiq/preflight.py
+    metrics:
+      - artifacts/runs/clinical-v2/validation.json:
+          cache: false
+    outs:
+      - artifacts/runs/clinical-v2/baseline.json:
+          cache: false

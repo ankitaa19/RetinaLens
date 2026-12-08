@@ -1,0 +1,9 @@
+{
+  "source": "Simulated age and HbA1c columns embedded in splits.csv",
+  "simulation_seed": 41,
+  "age": "Normal(mean=55, sd=14), clipped to [18,100], missing probability 0.04",
+  "hba1c": "Lognormal(median=6.8, log sd=0.23), clipped to [3,18], missing probability 0.08",
+  "generation_inputs": ["seed", "image_id"],
+  "preprocessing": "Fit medians and scaling on training rows only",
+  "patient_record": false
+}

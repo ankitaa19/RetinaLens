@@ -1,0 +1,170 @@
+schema: '2.0'
+stages:
+  integrity_v2:
+    cmd: python -m retinaiq.integrity
+    deps:
+    - path: data/manifests/splits.csv
+      hash: md5
+      md5: 8ad9a03a4bd6879b8f9aa2a3ff89fe4b
+      size: 1190575
+    - path: data/raw
+      hash: md5
+      md5: b3c8acd8d23251c21bbd543e34ba61ed.dir
+      size: 8603125899
+      nfiles: 3664
+    - path: retinaiq/images.py
+      hash: md5
+      md5: 45849720ece518b09823cba61ccb48b6
+      size: 3116
+    - path: retinaiq/integrity.py
+      hash: md5
+      md5: bc47c083d20941b689d2962e4872b512
+      size: 11125
+    - path: retinaiq/models.py
+      hash: md5
+      md5: b09807a7f020d01b080024bb06672cb9
+      size: 3828
+    - path: retinaiq/study.py
+      hash: md5
+      md5: 0653ab3a5e08cafcab5083a22ff8c3de
+      size: 7874
+    outs:
+    - path: artifacts/integrity-v2/candidate-scores.csv
+      hash: md5
+      md5: 326e2850a2e918f9f5b891470a5659e5
+      size: 841759
+    - path: data/manifests-v2
+      hash: md5
+      md5: d52b27f4c8fb8db70213748a0b80fff8.dir
+      size: 1305101
+      nfiles: 6
+  figures_v2:
+    cmd: PYTHONPATH=. python scripts/visualize_integrity.py
+    deps:
+    - path: artifacts/integrity-v2/candidate-scores.csv
+      hash: md5
+      md5: 326e2850a2e918f9f5b891470a5659e5
+      size: 841759
+    - path: data/manifests-v2
+      hash: md5
+      md5: d52b27f4c8fb8db70213748a0b80fff8.dir
+      size: 1305101
+      nfiles: 6
+    - path: data/raw/train_images
+      hash: md5
+      md5: a40037d8a3711649ff5acb1b2042e894.dir
+      size: 8603064803
+      nfiles: 3662
+    - path: retinaiq/images.py
+      hash: md5
+      md5: 45849720ece518b09823cba61ccb48b6
+      size: 3116
+    - path: scripts/visualize_integrity.py
+      hash: md5
+      md5: 4dfb33b947941780f9fb6b20deb7cba9
+      size: 4097
+    outs:
+    - path: artifacts/integrity-v2/dataset-eda.png
+      hash: md5
+      md5: 845dc7a976fc3ef19341fe3b35b490b9
+      size: 52796
+    - path: artifacts/integrity-v2/dataset.json
+      hash: md5
+      md5: 254e2625180d42d399b1176329917720
+      size: 3423
+    - path: artifacts/integrity-v2/pair-review.png
+      hash: md5
+      md5: ff87e294bbd413cb640d95947860d8b4
+      size: 1059666
+    - path: artifacts/integrity-v2/preprocessing.png
+      hash: md5
+      md5: ab595c5a0f6ea81b6f853ceef66f5037
+      size: 382726
+    - path: artifacts/integrity-v2/representative-pairs.csv
+      hash: md5
+      md5: 98a1206bd681c3c78d3ce2ba40ab8f32
+      size: 415
+  majority_v2:
+    cmd: python -m retinaiq.train --manifest data/manifests-v2/splits.csv 
+      --config configs/baselines-v2.json --device cpu --baseline majority --out 
+      artifacts/runs/majority-v2
+    deps:
+    - path: configs/baselines-v2.json
+      hash: md5
+      md5: a8771f4940df1ec7b7904654b4b2802b
+      size: 316
+    - path: configs/dataset-v2.json
+      hash: md5
+      md5: aac49d53dab72abd9445e7705db25b52
+      size: 690
+    - path: data/manifests-v2/splits.csv
+      hash: md5
+      md5: 7f2f3a7ffa1d28e7c99837a24d9123dc
+      size: 1265890
+    - path: retinaiq/metrics.py
+      hash: md5
+      md5: 94fdbfcac38e1aff7757fbaed7879bf8
+      size: 8474
+    - path: retinaiq/models.py
+      hash: md5
+      md5: b09807a7f020d01b080024bb06672cb9
+      size: 3828
+    - path: retinaiq/preflight.py
+      hash: md5
+      md5: 1915ea9284137bff3435abb084f2dd4b
+      size: 4200
+    - path: retinaiq/train.py
+      hash: md5
+      md5: d3a361eac51be684f3b435dfb4ce06cf
+      size: 18427
+    outs:
+    - path: artifacts/runs/majority-v2/baseline.json
+      hash: md5
+      md5: 84b994859913f7ddb96634def2466fb1
+      size: 277
+    - path: artifacts/runs/majority-v2/validation.json
+      hash: md5
+      md5: b26362e7b22811cde68313069b451c40
+      size: 4271
+  clinical_v2:
+    cmd: python -m retinaiq.train --manifest data/manifests-v2/splits.csv 
+      --config configs/baselines-v2.json --device cpu --baseline clinical --out 
+      artifacts/runs/clinical-v2
+    deps:
+    - path: configs/baselines-v2.json
+      hash: md5
+      md5: a8771f4940df1ec7b7904654b4b2802b
+      size: 316
+    - path: configs/dataset-v2.json
+      hash: md5
+      md5: aac49d53dab72abd9445e7705db25b52
+      size: 690
+    - path: data/manifests-v2/splits.csv
+      hash: md5
+      md5: 7f2f3a7ffa1d28e7c99837a24d9123dc
+      size: 1265890
+    - path: retinaiq/metrics.py
+      hash: md5
+      md5: 94fdbfcac38e1aff7757fbaed7879bf8
+      size: 8474
+    - path: retinaiq/models.py
+      hash: md5
+      md5: b09807a7f020d01b080024bb06672cb9
+      size: 3828
+    - path: retinaiq/preflight.py
+      hash: md5
+      md5: 1915ea9284137bff3435abb084f2dd4b
+      size: 4200
+    - path: retinaiq/train.py
+      hash: md5
+      md5: d3a361eac51be684f3b435dfb4ce06cf
+      size: 18427
+    outs:
+    - path: artifacts/runs/clinical-v2/baseline.json
+      hash: md5
+      md5: 95c76e669a78dd95e267456b7e710a8b
+      size: 535
+    - path: artifacts/runs/clinical-v2/validation.json
+      hash: md5
+      md5: 660a65f648250a21740bae16ba11287a
+      size: 4714

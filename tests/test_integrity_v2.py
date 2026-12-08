@@ -1,0 +1,39 @@
+import cv2
+import numpy as np
+import pandas as pd
+
+from retinaiq.integrity import EDGE_MIN, SIZE, SSIM_MIN, assign, compare, gradient
+
+
+def test_spatial_metrics_confirm_shifted_detail_and_reject_different_detail():
+    rng = np.random.default_rng(41)
+    a = cv2.GaussianBlur(rng.random((SIZE, SIZE), dtype=np.float32), (5, 5), 1.)
+    b = cv2.warpAffine(a, np.float32([[1, 0, 3], [0, 1, -2]]), (SIZE, SIZE))
+    other = cv2.GaussianBlur(rng.random((SIZE, SIZE), dtype=np.float32), (5, 5), 1.)
+    interior = np.zeros((SIZE, SIZE), dtype=bool)
+    interior[24:-24, 24:-24] = True
+    window = cv2.createHanningWindow((SIZE, SIZE), cv2.CV_32F)
+    ga = gradient(a)
+    original = ga.copy()
+    score, corr, *_ = compare(a, b, ga, gradient(b), window, interior)
+    assert score >= SSIM_MIN and corr >= EDGE_MIN
+    score, corr, *_ = compare(a, other, ga, gradient(other), window, interior)
+    assert score < SSIM_MIN or corr < EDGE_MIN
+    assert np.array_equal(ga, original)
+
+
+def test_quarantine_covers_conflicting_exact_component_and_verified_links():
+    frame = pd.DataFrame({"id_code": [f"image-{i:02}" for i in range(60)],
+                          "diagnosis": [i % 5 for i in range(60)], "split": "train"})
+    exact = pd.DataFrame([("image-00", "image-05"), ("image-00", "image-01")], columns=["left", "right"])
+    near = pd.DataFrame([("image-05", "image-06"), ("image-20", "image-25"), ("image-30", "image-31")], columns=["left", "right"])
+    split = assign(frame, exact, near, seed=41)
+    quarantine = split.loc[split.split == "quarantine"].set_index("id_code").exclusion_reason.to_dict()
+    assert quarantine == {"image-00": "conflicting_exact_labels", "image-01": "conflicting_exact_labels",
+                          "image-05": "conflicting_exact_labels",
+                          "image-06": "verified_connection_to_conflicting_exact_group",
+                          "image-30": "conflicting_verified_near_labels",
+                          "image-31": "conflicting_verified_near_labels"}
+    assert split.groupby("group").split.nunique().max() == 1
+    assert split.id_code.is_unique and len(split) == len(frame)
+    assert split.equals(assign(frame, exact, near, seed=41))

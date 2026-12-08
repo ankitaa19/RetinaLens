@@ -1,0 +1,7 @@
+# Feature engineering report
+
+The baseline resizes to the configured square input and applies ImageNet normalization. The enhanced branch estimates the largest illuminated region, pads the bounding box, falls back to the full image on a small candidate crop and applies CLAHE to Lab luminance. A local comparison in `artifacts/preprocessing.png` includes the original training image, both deterministic variants and one augmentation example. Visual review should check peripheral detail before using a crop in a final candidate.
+
+Training-only augmentation includes horizontal flip, controlled rotation of up to 12 degrees, and brightness multipliers 0.88–1.12. Horizontal reflection tests robustness to orientation and laterality across an image-only label. Vertical reflection is omitted because it reverses superior and inferior anatomy. Validation, test and inference share the deterministic transform. The enhanced versus baseline comparison awaits full validation runs.
+
+Age uses a normal distribution centered at 55 years with a 14-year standard deviation and clipping to 18–100. HbA1c uses a log-normal distribution with median 6.8% and log standard deviation 0.23, clipped to 3–18%. Independent draws use seeds derived from the experiment seed and image ID. Missingness assumptions are 4% for age and 8% for HbA1c. Observed missing counts were 149 and 283. Median imputation and scaling fit only the training subset. Observed Pearson correlations with grade were 0.0063 for age and 0.0043 for HbA1c. These describe the simulation and carry no clinical signal claim.

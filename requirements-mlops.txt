@@ -1,0 +1,9 @@
+mlflow==3.18.0
+dvc==3.63.0
+shap==0.48.0
+lime==0.2.0.1
+pathspec==0.12.1
+sqlalchemy==2.0.59
+asyncssh==2.24.2
+cryptography==50.0.2
+pyarrow==26.0.1

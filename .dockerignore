@@ -1,0 +1,9 @@
+*
+!requirements.txt
+!requirements-mlops.txt
+!retinaiq/
+!retinaiq/**
+!backend/
+!backend/**
+!docs/
+!docs/**

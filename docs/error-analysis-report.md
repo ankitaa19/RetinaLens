@@ -1,0 +1,5 @@
+# Error analysis report
+
+The evaluator saves sample ID, true and predicted grade, five probabilities, confidence, version, quality indicators, category and review state. Automated categories include referable false positives and false negatives, adjacent and larger grade errors, severe underestimation, poor quality and both low confidence and overconfident mistakes. The optional explanation pass attaches Grad-CAM and LIME to representative records and SHAP and clinical LIME when the model has a clinical branch.
+
+A full-model failure report remains pending. Review should check dark-region activation, acquisition artifacts and large undercalls. Compare image-only and multimodal predictions on the same predeclared sample list to investigate disagreement. External camera/site images and labeled examples of non-fundus inputs are needed for systematic out-of-distribution testing. Local image-quality heuristics cannot establish OOD status. Automated flags and human review notes require distinct provenance.

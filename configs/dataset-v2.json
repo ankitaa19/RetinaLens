@@ -1,0 +1,17 @@
+{
+  "version": "v2",
+  "manifest_sha": "02ddfb0b85ebbddf149d1b1eb479928ed484ac40a206d3b8e8474d4cd6f0f25f",
+  "counts": {
+    "quarantine": 79,
+    "test": 513,
+    "train": 2561,
+    "validation": 509
+  },
+  "v1_sha": "95ea8ea09486e73620371ff2a4c1274eb0e5e3ee6d525deadfe9977b15886ba6",
+  "evidence_sha256": {
+    "exact-pairs.csv": "4638c0be2e4910fa722c73d7547d2f807bad3d45d75d96779b5fd358608a9ffc",
+    "verified-near-pairs.csv": "f76ad83d546d9007e185f710f7330d6a83b82aefdade9731441653612fc07fa6",
+    "quarantine.csv": "0f2ef3f42d7766ae16fe4568c01cebc059a0b757bdbdb289ed944941db537872",
+    "clinical-scaler.json": "baffebbc6a53287de28127fabbfd9665b6689b0fbaad1401d696bb7228a4e7cd"
+  }
+}

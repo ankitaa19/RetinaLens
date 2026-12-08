@@ -1,0 +1,10 @@
+services:
+  api:
+    build: .
+    ports: ["127.0.0.1:8000:8000"]
+    volumes:
+      - ./artifacts:/app/artifacts
+      - ./data:/app/data:ro
+  frontend:
+    build: ./frontend
+    ports: ["127.0.0.1:3000:3000"]
