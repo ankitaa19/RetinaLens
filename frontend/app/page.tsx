@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 
 const API = process.env.NEXT_PUBLIC_RETINA_API ?? "http://127.0.0.1:8000";
+const hosted = API.startsWith("https://");
 const grades = ["No DR", "Mild", "Moderate", "Severe", "Proliferative"];
 const sections = [
   ["overview", "Overview"], ["screening", "Patient Screening"], ["explainability", "Explainability"],
@@ -42,7 +43,7 @@ function useArtifact(endpoint: string) {
     }).then((value) => { if (live) setState(value); })
       .catch((issue: Error) => {
         if (live) setState({ status: "offline", data: null,
-          message: issue.name === "AbortError" ? "The local API did not respond within 10 seconds." : "The local API is unreachable." });
+          message: issue.name === "AbortError" ? "The screening API did not respond within 10 seconds; it may be waking up." : "The screening API is unreachable." });
       }).finally(() => window.clearTimeout(timeout));
     return () => { live = false; window.clearTimeout(timeout); controller.abort(); };
   }, [endpoint]);
@@ -54,8 +55,8 @@ function Panel({ title, children }: { title: string; children: React.ReactNode }
 }
 
 function Pending({ state, text }: { state: DataState; text: string }) {
-  if (state.status === "loading") return <p role="status">Loading verified local evidence…</p>;
-  if (state.status === "offline") return <p role="alert">{state.message} Start RetinaLens with <code>bash scripts/start-local.sh</code> and refresh.</p>;
+  if (state.status === "loading") return <p role="status">Loading verified research evidence…</p>;
+  if (state.status === "offline") return <p role="alert">{state.message} Refresh shortly, or verify the configured API service.</p>;
   return <p role="status">{text}</p>;
 }
 
@@ -100,7 +101,7 @@ function Table({ rows, columns }: { rows: Payload[]; columns: string[] }) {
 
 function DataPanel({ endpoint, title, children }: { endpoint: string; title: string; children: (data: unknown) => React.ReactNode }) {
   const state = useArtifact(endpoint);
-  return <Panel title={title}>{state.data !== null ? children(state.data) : <Pending state={state} text="Artifact pending." />}</Panel>;
+  return <Panel title={title}>{state.data !== null ? children(state.data) : <Pending state={state} text="Verified research evidence is not included in this environment." />}</Panel>;
 }
 
 export default function Page() {
@@ -231,7 +232,7 @@ export default function Page() {
       {section === "overview" && <>
         <div className="grid-cards">
           <Panel title="Original dataset"><div className="metric">{stats ? display(stats.pngs) : "—"}</div><p>3,583 eligible images; 79 quarantined after duplicate-label review.</p></Panel>
-          <Panel title="Model status"><div className="metric">{modelData ? "Ready" : model.status === "loading" ? "Loading" : model.status === "offline" ? "Offline" : "Unavailable"}</div><p>{modelData ? `${display(modelData.version)} · calibrated imported model` : model.status === "offline" ? "The RetinaLens API is not reachable at its configured local address." : "The local API did not provide a calibrated imported checkpoint."}</p></Panel>
+          <Panel title="Model status"><div className="metric">{modelData ? "Ready" : model.status === "loading" ? "Loading" : model.status === "offline" ? "Offline" : "Unavailable"}</div><p>{modelData ? `${display(modelData.version)} · calibrated imported model` : model.status === "offline" ? "The configured RetinaLens API is not reachable." : "The verified serving model is unavailable in this environment."}</p></Panel>
           <Panel title="Severity grades"><div className="metric">5</div><p>From no retinopathy to proliferative retinopathy</p></Panel>
         </div>
         <Panel title="Eligible-image class distribution">{counts ? <Bars labels={grades} values={grades.map((_, i) => counts[i] ?? 0)} /> : <Pending state={dataset} text="Dataset audit pending." />}</Panel>
@@ -240,7 +241,7 @@ export default function Page() {
         <Panel title="Model limitations"><p>Age and HbA1c in this study are simulated independently of grades. Patient-level grouping and external clinical validation remain unavailable.</p></Panel>
       </>}
       {section === "screening" && <>
-        {!modelData && <div className="note" role="status">Prediction unavailable. Image quality assessment is available through the local API.</div>}
+        {!modelData && <div className="note" role="status">{hosted ? "Live screening is restricted in this hosted academic demonstration; public health-image uploads are disabled." : "Prediction is unavailable until a verified serving model is configured."}</div>}
         <div className="grid-cards">
           <Panel title="Screening inputs"><fieldset disabled={busy} className="grid gap-3">
             <label>Fundus image<input type="file" accept="image/png,image/jpeg" onChange={(event) => changeImage(event.target.files?.[0])} /></label>
@@ -301,11 +302,11 @@ export default function Page() {
         <Panel title="Failure filter"><label>Category<select value={category} onChange={(event) => { setCategory(event.target.value); setFailureExplanation(undefined); }}>
           <option value="">All categories</option>{["false_negative", "false_positive", "adjacent_grade", "large_grade_error", "severe_underestimation", "poor_quality", "low_confidence", "overconfident_error", "outside_training_quality_range", "modality_disagreement", "unavailable_explanation"].map((key) => <option key={key}>{key}</option>)}
         </select></label></Panel>
-        <DataPanel key={category} endpoint={`/errors?category=${category}`} title="Failure cases">{(data) =>
+        <DataPanel key={category} endpoint={`/errors?category=${category}`} title="Failure cases">{(data) => Array.isArray(data) ?
           <><Table rows={data as Payload[]} columns={["sample", "actual", "predicted", "confidence", "categories", "review"]} />
             {(data as Payload[]).flatMap((row) => Object.entries(row.explanations as Record<string, string>).map(([method, name]) =>
               <button className="secondary m-1" key={name} onClick={() => void request<Payload>(`/errors/explanations/${name}`).then(setFailureExplanation).catch((issue: Error) => setError(issue.message))}>{display(row.sample)} · {method}</button>))}
-            {failureExplanation && showExplanation(failureExplanation)}</>}</DataPanel>
+            {failureExplanation && showExplanation(failureExplanation)}</> : <><p>Aggregate-only error evidence is available; individual cases remain private.</p><Details data={(data as Payload).categories as Payload} keys={Object.keys((data as Payload).categories as Payload)} /></>}</DataPanel>
       </>}
       {section === "mlops" && <>
         <Panel title="Dataset and pipeline"><p>Audit → split → train → validate → held-out evaluation → academic review</p>{stats && <Details data={stats} keys={["dataset_version", "seed", "phash_radius"]} />}</Panel>
@@ -320,15 +321,15 @@ export default function Page() {
           return link ? <p key={index}><a className="inline" href={link[2]}>{link[1]}</a></p> :
             line.startsWith("#") ? <h3 key={index}>{line.replace(/^#+\s*/, "")}</h3> : <p key={index}>{line.replace(/^[-*]\s*/, "")}</p>;
         })}</div>}</DataPanel>}
-      {section === "audit" && <><DataPanel key={`audit-records-${auditRefresh}`} endpoint="/audit" title="Recent requests">{(data) => (data as Payload[]).length ?
+      {section === "audit" && <><DataPanel key={`audit-records-${auditRefresh}`} endpoint="/audit" title="Recent requests">{(data) => Array.isArray(data) && (data as Payload[]).length ?
         <><Table rows={data as Payload[]} columns={["id", "at", "version", "quality", "status", "confidence", "explanation", "review"]} />
           {(data as Payload[]).filter((row) => row.version && row.review !== "reviewed").map((row) =>
             <div className="actions" key={String(row.id)}><span>{String(row.id)}</span>
               <button className="secondary" onClick={() => void recordReview(String(row.id), "reviewed")}>Mark reviewed</button>
               <button className="secondary" onClick={() => void recordReview(String(row.id), "needs_followup")}>Flag for follow-up</button></div>)}</>
-        : <p>No screening requests recorded.</p>}</DataPanel>
-        <DataPanel key={`audit-actions-${auditRefresh}`} endpoint="/audit/actions" title="Operational actions">{(data) => (data as Payload[]).length ? <Table rows={data as Payload[]} columns={["at", "action", "version", "request_id", "metadata"]} /> : <p>No explanation or review actions recorded.</p>}</DataPanel></>}
-      {busy && <p role="status">Processing locally…</p>}
+        : <p>{hosted ? "Audit logs and review actions are disabled because Render Free storage is ephemeral." : "No screening requests recorded."}</p>}</DataPanel>
+        <DataPanel key={`audit-actions-${auditRefresh}`} endpoint="/audit/actions" title="Operational actions">{(data) => Array.isArray(data) && (data as Payload[]).length ? <Table rows={data as Payload[]} columns={["at", "action", "version", "request_id", "metadata"]} /> : <p>{hosted ? "Operational audit persistence is unavailable in this hosted environment." : "No explanation or review actions recorded."}</p>}</DataPanel></>}
+      {busy && <p role="status">Processing request…</p>}
       {error && <p className="note" role="alert">{error}</p>}
     </main>
   </div>;

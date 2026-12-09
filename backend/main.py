@@ -6,6 +6,7 @@ import re
 import sqlite3
 import time
 import uuid
+import hashlib
 from datetime import datetime, timezone
 from functools import lru_cache
 from pathlib import Path
@@ -86,6 +87,11 @@ app.add_middleware(UploadLimit)
 ARTIFACTS = Path(os.getenv("RETINA_ARTIFACTS", "artifacts"))
 DATA = Path(os.getenv("RETINA_DATA", "data/raw"))
 MANIFEST = Path(os.getenv("RETINA_MANIFEST", "data/manifests-v2/splits.csv"))
+PUBLIC_EVIDENCE = Path(os.getenv("RETINA_PUBLIC_EVIDENCE", Path(__file__).with_name("public_evidence.json")))
+
+
+def hosted_mode():
+    return os.getenv("RETINA_HOSTED", "").lower() in {"1", "true", "yes"}
 
 
 class Clinical(BaseModel):
@@ -123,6 +129,20 @@ class Prediction(BaseModel):
 
 def read_json(path):
     return json.loads(path.read_text()) if path.is_file() else None
+
+
+@lru_cache(maxsize=1)
+def public_evidence():
+    """Load a checked-in aggregate-only bundle only when its sidecar matches."""
+    sidecar = PUBLIC_EVIDENCE.with_suffix(".sha256")
+    if not PUBLIC_EVIDENCE.is_file() or not sidecar.is_file():
+        return None
+    expected = sidecar.read_text().split()[0]
+    actual = hashlib.sha256(PUBLIC_EVIDENCE.read_bytes()).hexdigest()
+    data = read_json(PUBLIC_EVIDENCE)
+    if expected != actual or not isinstance(data, dict) or data.get("schema") != "retinalens-public-evidence-v1":
+        return None
+    return data
 
 
 def envelope(data):
@@ -191,6 +211,10 @@ def current_evaluation():
     return report if split_matches(report) else None
 
 
+def evidence_or_local(name, local):
+    return local if local is not None else (public_evidence() or {}).get(name)
+
+
 def active_model():
     configured = os.getenv("RETINA_MODEL")
     path = Path(configured) if configured else ARTIFACTS / "v2-release" / "model.pt"
@@ -218,6 +242,8 @@ def approved_default_checkpoint(path, checkpoint):
 
 
 async def decoded(request, file):
+    if hosted_mode():
+        raise HTTPException(503, "Image uploads are disabled in this hosted academic demonstration. No public health-image retention safeguards are configured.")
     try:
         if file.content_type not in {"image/png", "image/jpeg"}:
             raise HTTPException(415, "Use a PNG or JPEG image upload.")
@@ -242,7 +268,8 @@ def clinical_values(age, hba1c):
 
 @app.get("/health")
 def health():
-    return {"status": "ok"}
+    return {"status": "ok", "service": "RetinaLens", "hosted_mode": hosted_mode(),
+            "docs": "/docs", "health": "/health", "readiness": "/ready"}
 
 
 @app.get("/ready")
@@ -268,7 +295,7 @@ def model_status():
 
 @app.get("/dataset")
 def dataset():
-    return envelope(read_json(dataset_artifact("dataset.json")))
+    return envelope(evidence_or_local("dataset", read_json(dataset_artifact("dataset.json"))))
 
 
 @app.get("/dataset/preprocessing")
@@ -390,18 +417,19 @@ def sample_image(sample: str):
 @app.get("/comparison")
 def experiments():
     reports = [read_json(path) for path in sorted((ARTIFACTS / "runs").glob("*/validation.json"))]
-    return envelope([report for report in reports if split_matches(report)] or None)
+    return envelope(evidence_or_local("comparison", [report for report in reports if split_matches(report)] or None))
 
 
 @app.get("/selection")
 def selection():
     report = read_json(ARTIFACTS / "selection.json")
-    return envelope(report if split_matches(report) else None)
+    local = report if split_matches(report) else None
+    return envelope(evidence_or_local("selection", local))
 
 
 @app.get("/evaluation")
 def evaluation():
-    return envelope(current_evaluation())
+    return envelope(evidence_or_local("evaluation", current_evaluation()))
 
 
 @app.get("/evaluation/chart")
@@ -414,7 +442,7 @@ def evaluation_chart():
 
 @app.get("/calibration")
 def calibration():
-    final = current_evaluation()
+    final = evidence_or_local("evaluation", current_evaluation())
     if not final:
         return envelope(None)
     keys = ("ece", "brier", "nll", "reliability", "confidence_histogram")
@@ -424,7 +452,10 @@ def calibration():
 @app.get("/errors")
 def errors(category: str | None = None, limit: int = Query(50, ge=1, le=200)):
     records = read_json(ARTIFACTS / "final" / "errors.json") if current_evaluation() else None
-    return envelope(None if records is None else [
+    if records is None:
+        summary = (public_evidence() or {}).get("error_summary")
+        return envelope({"aggregate_only": True, "categories": summary} if summary else None)
+    return envelope([
         row for row in records if not category or category in row["categories"]][:limit])
 
 
@@ -442,6 +473,8 @@ def error_explanation(name: str):
 def supplementary_explanations():
     """Validation-only multimodal explanation evidence; never selected-model evidence."""
     summary = read_json(ARTIFACTS / "final" / "supplementary-clinical-explanation-summary.json")
+    if summary is None and hosted_mode():
+        summary = (public_evidence() or {}).get("explainability", {}).get("supplementary_explanations")
     return envelope(summary)
 
 
@@ -473,11 +506,15 @@ def mlops_status():
         payload["registered_models"] = len(client.search_registered_models())
     except (ImportError, OSError, RuntimeError):
         pass
+    if hosted_mode() and public_evidence() and not (ARTIFACTS / "mlflow.sqlite").exists():
+        payload.update((public_evidence() or {}).get("mlops", {}))
     return envelope(payload)
 
 
 @app.get("/audit")
 def records(limit: int = Query(50, ge=1, le=200)):
+    if hosted_mode():
+        return envelope(None)
     with connection() as db:
         rows = db.execute("""SELECT id,at,version,quality,status,confidence,latency_ms,
                             explanation,review FROM events ORDER BY at DESC LIMIT ?""", (limit,))
@@ -486,6 +523,8 @@ def records(limit: int = Query(50, ge=1, le=200)):
 
 @app.get("/audit/actions")
 def actions(limit: int = Query(50, ge=1, le=200)):
+    if hosted_mode():
+        return envelope(None)
     with connection() as db:
         rows = db.execute("SELECT id,at,action,version,request_id,metadata FROM actions ORDER BY at DESC LIMIT ?", (limit,))
         return envelope([{**dict(row), "metadata": json.loads(row["metadata"])} for row in rows])
@@ -493,6 +532,8 @@ def actions(limit: int = Query(50, ge=1, le=200)):
 
 @app.post("/audit/{prediction_id}/review", response_model=Review)
 def review_prediction(prediction_id: uuid.UUID, review: Review):
+    if hosted_mode():
+        raise HTTPException(503, "Hosted audit review is disabled because Render Free storage is ephemeral.")
     identifier = str(prediction_id)
     with connection() as db:
         result = db.execute("UPDATE events SET review=? WHERE id=? AND version IS NOT NULL",

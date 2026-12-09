@@ -21,3 +21,5 @@ services:
     envVars:
       - key: RETINA_CORS
         sync: false
+      - key: RETINA_HOSTED
+        value: "true"

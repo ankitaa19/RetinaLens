@@ -28,3 +28,7 @@ mlartifacts/
 frontend/tsconfig.tsbuildinfo
 
 /data/manifests-v2/
+
+# Local research evidence
+/backend/public_evidence.json
+/backend/public_evidence.sha256
