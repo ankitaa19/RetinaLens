@@ -27,7 +27,7 @@ jobs:
       - run: pip install -c constraints.txt -r requirements-dev.txt -r requirements-mlops.txt
       - run: pip check
       - run: ruff check retinaiq backend tests
-      - run: python -m pytest -q
+      - run: python -m pytest -q -m "not research_artifacts"
   frontend:
     runs-on: ubuntu-latest
     defaults:

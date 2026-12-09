@@ -70,7 +70,7 @@ replace the original import benchmark with its higher P95.
 
 | Command | Result |
 | --- | --- |
-| `PYTHONPATH=. .venv/bin/python -m pytest -q` | 30 passed, no skips, 3 third-party warnings |
+| `PYTHONPATH=. .venv/bin/python -m pytest -q` | 33 passed, no skips, 3 third-party warnings |
 | `.venv/bin/ruff check retinaiq backend tests scripts` | passed |
 | `npm --prefix frontend run typecheck` | passed |
 | `npm --prefix frontend run build` | passed |
@@ -183,3 +183,14 @@ Main CI now has a clean `runtime-security` job and a full research/test `backend
 job. A separate scheduled/manual research audit intentionally surfaces (rather
 than suppresses) the unresolved transitive DiskCache finding. Remote GitHub
 Actions has not yet run this correction, so its success is not claimed.
+
+## CI versus private research integrity tests
+
+The frozen-manifest/final-source-archive assertion requires ignored private
+research artifacts and is marked `research_artifacts`. GitHub CI runs
+`pytest -m "not research_artifacts"`; local research verification runs
+`pytest -m research_artifacts` and remains strict about missing or mismatched
+manifests and archives. Repository-only fixture tests continue to verify
+manifest SHA-256 handling, corruption detection, ZIP member integrity and
+missing-artifact handling without substituting synthetic data for scientific
+verification.

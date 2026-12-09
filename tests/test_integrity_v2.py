@@ -3,6 +3,7 @@ import hashlib
 import cv2
 import numpy as np
 import pandas as pd
+import pytest
 import json
 from pathlib import Path
 from zipfile import ZipFile
@@ -45,6 +46,7 @@ def test_quarantine_covers_conflicting_exact_component_and_verified_links():
     assert split.equals(assign(frame, exact, near, seed=41))
 
 
+@pytest.mark.research_artifacts
 def test_frozen_manifest_matches_approved_digest_and_final_source_archive():
     root = Path(__file__).resolve().parents[1]
     manifest = root / "data/manifests-v2/splits.csv"
@@ -53,6 +55,34 @@ def test_frozen_manifest_matches_approved_digest_and_final_source_archive():
     archive = root / "artifacts/kaggle/RetinaIQ-Kaggle-Final-v3.zip"
     with ZipFile(archive) as bundle:
         assert digest(manifest) == hashlib.sha256(bundle.read("data/manifests-v2/splits.csv")).hexdigest()
+
+
+def test_manifest_digest_fixture_rejects_corruption(tmp_path):
+    manifest = tmp_path / "splits.csv"
+    manifest.write_text("id_code,split\nfixture,validation\n")
+    approved = digest(manifest)
+    assert digest(manifest) == approved
+    manifest.write_text("id_code,split\nfixture,test\n")
+    assert digest(manifest) != approved
+
+
+def test_archive_integrity_fixture_detects_corrupt_member(tmp_path):
+    archive = tmp_path / "evidence.zip"
+    with ZipFile(archive, "w") as bundle:
+        bundle.writestr("data/manifests-v2/splits.csv", "id_code,split\nfixture,validation\n")
+    with ZipFile(archive) as bundle:
+        assert bundle.testzip() is None
+        assert hashlib.sha256(bundle.read("data/manifests-v2/splits.csv")).hexdigest() == hashlib.sha256(
+            b"id_code,split\nfixture,validation\n").hexdigest()
+    # A different archive member is detectable against the expected digest.
+    tampered = tmp_path / "tampered.zip"
+    with ZipFile(tampered, "w") as bundle:
+        bundle.writestr("data/manifests-v2/splits.csv", "id_code,split\nfixture,test\n")
+    with ZipFile(tampered) as bundle:
+        assert hashlib.sha256(bundle.read("data/manifests-v2/splits.csv")).hexdigest() != hashlib.sha256(
+            b"id_code,split\nfixture,validation\n").hexdigest()
+        with pytest.raises(KeyError):
+            bundle.read("artifacts/v2-release/model.pt")
 
 
 def test_dvc_marks_frozen_v2_outputs_persistent():
