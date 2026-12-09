@@ -1,4 +1,4 @@
-name: RetinaIQ CI
+name: RetinaLens CI
 on: [push, pull_request]
 permissions:
   contents: read
@@ -10,8 +10,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
-      - run: pip install -r requirements.txt -r requirements-mlops.txt pip-audit
+      - run: pip install -c constraints.txt torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu
+      - run: pip install -c constraints.txt -r requirements-dev.txt -r requirements-mlops.txt pip-audit
+      - run: pip check
       - run: ruff check retinaiq backend tests
       - run: python -m pytest -q
       - run: pip-audit

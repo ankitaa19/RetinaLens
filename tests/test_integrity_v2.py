@@ -1,8 +1,14 @@
+import hashlib
+
 import cv2
 import numpy as np
 import pandas as pd
+import json
+from pathlib import Path
+from zipfile import ZipFile
 
 from retinaiq.integrity import EDGE_MIN, SIZE, SSIM_MIN, assign, compare, gradient
+from retinaiq.study import digest
 
 
 def test_spatial_metrics_confirm_shifted_detail_and_reject_different_detail():
@@ -37,3 +43,20 @@ def test_quarantine_covers_conflicting_exact_component_and_verified_links():
     assert split.groupby("group").split.nunique().max() == 1
     assert split.id_code.is_unique and len(split) == len(frame)
     assert split.equals(assign(frame, exact, near, seed=41))
+
+
+def test_frozen_manifest_matches_approved_digest_and_final_source_archive():
+    root = Path(__file__).resolve().parents[1]
+    manifest = root / "data/manifests-v2/splits.csv"
+    expected = json.loads((root / "configs/dataset-v2.json").read_text())["manifest_sha"]
+    assert manifest.is_file() and digest(manifest) == expected
+    archive = root / "artifacts/kaggle/RetinaIQ-Kaggle-Final-v3.zip"
+    with ZipFile(archive) as bundle:
+        assert digest(manifest) == hashlib.sha256(bundle.read("data/manifests-v2/splits.csv")).hexdigest()
+
+
+def test_dvc_marks_frozen_v2_outputs_persistent():
+    root = Path(__file__).resolve().parents[1]
+    pipeline = (root / "dvc.yaml").read_text()
+    assert "data/manifests-v2:\n          cache: false\n          persist: true" in pipeline
+    assert "artifacts/integrity-v2/candidate-scores.csv:\n          cache: false\n          persist: true" in pipeline

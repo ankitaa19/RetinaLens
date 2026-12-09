@@ -39,8 +39,11 @@ def checkpoint(path, smoke=False, stale=False):
 def test_quality_invalid_upload_and_clinical_validation(environment):
     client, files, _ = environment
     assert client.get("/health").json()["status"] == "ok"
-    assert client.post("/quality", files=files).status_code == 200
+    quality = client.post("/quality", files=files, headers={"origin": "http://127.0.0.1:3015"})
+    assert quality.status_code == 200
+    assert quality.headers["access-control-allow-origin"] == "http://127.0.0.1:3015"
     assert client.post("/quality", files={"image": ("fake.png", b"invalid")}).status_code == 422
+    assert client.post("/quality", files={"image": ("fixture.txt", files["image"][1], "text/plain")}).status_code == 415
     assert client.post("/clinical/validate", json={"age": 120}).status_code == 422
     assert client.post("/predict", files=files, data={"hba1c": 40}).status_code == 422
 
@@ -48,6 +51,7 @@ def test_quality_invalid_upload_and_clinical_validation(environment):
 def test_missing_and_smoke_models_are_unavailable(environment):
     client, files, path = environment
     assert client.get("/model").json()["status"] == "pending"
+    assert client.get("/ready").status_code == 503
     assert client.post("/predict", files=files).status_code == 503
     checkpoint(path, smoke=True)
     assert client.post("/predict", files=files).status_code == 503
@@ -58,6 +62,7 @@ def test_missing_and_smoke_models_are_unavailable(environment):
 def test_fixture_prediction_and_audit(environment):
     client, files, path = environment
     checkpoint(path)
+    assert client.get("/ready").json()["status"] == "ready"
     response = client.post("/predict", files=files, data={"age": 55})
     assert response.status_code == 200
     data = response.json()
@@ -84,6 +89,17 @@ def test_fixture_prediction_and_audit(environment):
     assert review.status_code == 200
     assert client.get("/audit").json()["data"][0]["review"] == "reviewed"
     assert client.get("/monitoring").json()["data"]["scored"] == 1
+
+
+def test_supplementary_explanation_is_explicitly_pending_without_import(environment):
+    client, _, _ = environment
+    assert client.get("/explanations/supplementary").json()["status"] == "pending"
+
+
+def test_mlops_status_uses_allowlisted_operational_fields(environment):
+    client, _, _ = environment
+    data = client.get("/mlops/status").json()["data"]
+    assert set(data) == {"mlflow_tracking", "runs", "registered_models", "release_lock", "dvc_pipeline", "ci_workflow"}
 
 
 @pytest.mark.parametrize("method,module", [("shap", "shap"), ("lime", "lime"), ("lime-clinical", "lime")])

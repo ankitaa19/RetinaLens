@@ -22,11 +22,13 @@ FINAL = Path("artifacts/final")
 INDEX = "RetinaIQ-artifact-checksums.json"
 RELEASE_FILES = {"model.pt", "validation.json", "selection-lock.json", "validation-predictions.csv",
                  "validation-calibration.png", "candidate-comparison.json", "candidate-comparison.csv",
-                 "efficiency.png", "mlflow-compatible.json", "model-provenance.json"}
-FINAL_FILES = {"evaluation.json", "evaluation.png", "predictions.csv", "errors.json"}
+                 "efficiency.png", "mlflow-compatible.json", "model-provenance.json", "model-card.md"}
+FINAL_FILES = {"evaluation.json", "evaluation.png", "predictions.csv", "errors.json", "explanation-summary.json"}
 REQUIRED = {str(RELEASE / p) for p in RELEASE_FILES} | {str(FINAL / p) for p in FINAL_FILES}
 RUN_REPORT = re.compile(r"artifacts/runs/(mobile|efficient|resnet)-(baseline|enhanced|multimodal)/validation\.json")
 EXPLANATION = re.compile(r"artifacts/final/[a-zA-Z0-9_-]+-(gradcam|lime|shap|lime-clinical)\.json")
+BASELINE = re.compile(r"artifacts/runs/(majority|clinical)-v2/(baseline|validation)\.(json)")
+SUPPLEMENTARY_SUMMARY = "artifacts/final/supplementary-clinical-explanation-summary.json"
 
 
 def report_comparison(root):
@@ -88,6 +90,14 @@ def write_provenance(root):
                      "Patient-level isolation is unverified", "Not clinically validated or approved for diagnosis"],
     )
     (release / "model-provenance.json").write_text(json.dumps(provenance, indent=2, allow_nan=False))
+    (release / "model-card.md").write_text(
+        f"# RetinaLens model card\n\n"
+        f"**Version:** {lock['version']}  \n"
+        f"**Checkpoint SHA-256:** `{lock['checkpoint_sha']}`  \n"
+        f"**Dataset manifest SHA-256:** `{lock['split_sha']}`\n\n"
+        "This is an academic retinal screening decision-support prototype. It is not a medical diagnosis or a "
+        "clinically validated device. Age and HbA1c inputs are simulated. Patient-level isolation is unverified. "
+        "Low-confidence and poor-quality inputs require human review.\n")
 
 
 def verify_evidence(root, split_sha):
@@ -105,6 +115,11 @@ def verify_evidence(root, split_sha):
             or evaluation["version"] != lock["version"] or validation["version"] != lock["version"]
             or lock["validation_sha"] != digest(release / "validation.json")):
         raise ValueError("Bundle is incompatible with the v2 release lock")
+    explanations = lock.get("evaluation", {}).get("explanations", 0)
+    if explanations and not (final / "explanation-summary.json").is_file():
+        raise ValueError("Locked explanation summary is missing")
+    if not lock["config"]["multimodal"] and not (final / "supplementary-clinical-explanation-summary.json").is_file():
+        raise ValueError("Image-only release requires validation-only supplementary clinical explanations")
     return lock, evaluation
 
 
@@ -114,11 +129,16 @@ def export_bundle(root, destination):
     write_provenance(root)
     reports = [path.relative_to(root).as_posix() for path in (root / "artifacts/runs").glob("*/validation.json")
                if RUN_REPORT.fullmatch(path.relative_to(root).as_posix())]
+    baselines = [path.relative_to(root).as_posix() for path in (root / "artifacts/runs").glob("*-v2/*.json")
+                 if BASELINE.fullmatch(path.relative_to(root).as_posix())]
     explanations = [path.relative_to(root).as_posix() for path in (root / FINAL).glob("*.json")
                     if EXPLANATION.fullmatch(path.relative_to(root).as_posix())]
-    paths = sorted(REQUIRED | set(reports) | set(explanations))
+    supplementary = {SUPPLEMENTARY_SUMMARY} if (root / SUPPLEMENTARY_SUMMARY).is_file() else set()
+    paths = sorted(REQUIRED | set(reports) | set(baselines) | set(explanations) | supplementary)
     if len(reports) != 9:
         raise ValueError("Export requires all nine candidate reports")
+    if len(baselines) != 4:
+        raise ValueError("Export requires majority and clinical baseline reports and definitions")
     checksums = {name: digest(root / name) for name in paths}
     destination.parent.mkdir(parents=True, exist_ok=True)
     pending = destination.with_suffix(".tmp")
@@ -145,9 +165,12 @@ def import_bundle(archive, root, manifest, raw):
             infos = bundle.infolist()
             names = {entry.filename for entry in infos}
             if (len(names) != len(infos) or not (REQUIRED | {INDEX}) <= names
-                    or any(name not in REQUIRED and name != INDEX and not RUN_REPORT.fullmatch(name)
+                    or any(name not in REQUIRED and name != INDEX and name != SUPPLEMENTARY_SUMMARY and not RUN_REPORT.fullmatch(name)
+                           and not BASELINE.fullmatch(name)
                            and not EXPLANATION.fullmatch(name)
                            for name in names)
+                    or any(entry.is_dir() or entry.compress_size == 0 and entry.file_size > 0
+                           or entry.file_size > 100 * max(1, entry.compress_size) for entry in infos)
                     or sum(entry.file_size for entry in infos) > 400*1024**2):
                 raise ValueError("Unexpected or oversized ZIP contents")
             checksums = json.loads(bundle.read(INDEX))

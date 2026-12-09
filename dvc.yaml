@@ -11,8 +11,10 @@ stages:
     outs:
       - data/manifests-v2:
           cache: false
+          persist: true
       - artifacts/integrity-v2/candidate-scores.csv:
           cache: false
+          persist: true
   figures_v2:
     cmd: PYTHONPATH=. python scripts/visualize_integrity.py
     deps:

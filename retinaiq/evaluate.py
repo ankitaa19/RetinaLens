@@ -137,6 +137,8 @@ def run(args):
                 path = f'{record["sample"]}-{method}.json'
                 (out / path).write_text(json.dumps(explanation))
                 record["explanations"][method] = path
+                if method == "gradcam" and explanation.get("attention_status") == "unavailable_empty":
+                    record["categories"].append("unavailable_explanation")
                 if method == "shap":
                     shap_values.append(explanation["contributions"])
         summary = {}
@@ -144,7 +146,7 @@ def run(args):
             summary = {name: float(np.mean([abs(item[name]) for item in shap_values]))
                        for name in shap_values[0]}
         (out / "explanation-summary.json").write_text(json.dumps(
-            dict(correct_examples=reference_cases, selected_cases=len(shap_values),
+            dict(model_version=report["version"], split="test", correct_examples=reference_cases, selected_cases=len(shap_values),
                  mean_absolute_shap=summary), indent=2))
     prediction_records(test, before, after, quality_review, report["abstain_below"]).to_csv(
         out / "predictions.csv", index=False)

@@ -1,6 +1,11 @@
 data/raw/
 data/manifests/
 artifacts/
+RetinaIQ-trained.zip
+RetinaIQ-v2-session.zip
+RetinaIQ-release-review.zip
+*.zip
+*.zip.sha256
 .venv/
 .uv-cache/
 __pycache__/
@@ -8,6 +13,8 @@ __pycache__/
 .ruff_cache/
 .DS_Store
 .env*
+*.pem
+*.key
 frontend/node_modules/
 frontend/.next/
 frontend/playwright-report/

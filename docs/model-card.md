@@ -5,7 +5,7 @@ No selected v2 trained weights or held-out metrics are available. The comparison
 
 | Field | Status |
 | --- | --- |
-| Name | RetinaIQ |
+| Name | RetinaLens |
 | Intended use | Academic retrospective screening-support research |
 | Inputs | Fundus RGB image, optional simulated age and HbA1c in fusion candidates |
 | Outputs | Five grade probabilities, quality, confidence, abstention, model attribution |

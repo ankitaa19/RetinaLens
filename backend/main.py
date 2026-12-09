@@ -25,9 +25,12 @@ from retinaiq.images import MAX_BYTES, prepare, quality, upload
 from retinaiq.models import load_model
 from retinaiq.study import digest
 
-app = FastAPI(title="RetinaIQ", version="1.0")
+app = FastAPI(title="RetinaLens", version="1.0")
 app.add_middleware(CORSMiddleware, allow_origins=os.getenv(
     "RETINA_CORS", "http://localhost:3000,http://127.0.0.1:3000").split(","),
+    # Local development may use a different free frontend port. This is
+    # deliberately limited to loopback hostnames, not a wildcard origin.
+    allow_origin_regex=os.getenv("RETINA_CORS_REGEX", r"https?://(localhost|127\.0\.0\.1)(:\d+)?"),
     allow_methods=["GET", "POST"], allow_headers=["Content-Type"])
 
 class UploadLimit:
@@ -189,20 +192,35 @@ def current_evaluation():
 
 
 def active_model():
-    path = Path(os.getenv("RETINA_MODEL", str(ARTIFACTS / "approved" / "model.pt")))
+    configured = os.getenv("RETINA_MODEL")
+    path = Path(configured) if configured else ARTIFACTS / "v2-release" / "model.pt"
     if path.is_file():
         try:
             stat = path.stat()
             model, checkpoint = cached_model(str(path), (stat.st_ino, stat.st_mtime_ns, stat.st_size))
-            if split_matches(checkpoint):
+            if split_matches(checkpoint) and (configured or approved_default_checkpoint(path, checkpoint)):
                 return model, checkpoint
         except (ValueError, KeyError, RuntimeError, OSError, EOFError, pickle.UnpicklingError):
             pass
     raise HTTPException(503, "Calibrated full-model weights are unavailable")
 
 
+def approved_default_checkpoint(path, checkpoint):
+    """Only auto-serve an imported v2 release that matches its immutable evidence."""
+    release = ARTIFACTS / "v2-release"
+    lock = read_json(release / "selection-lock.json")
+    evaluation = current_evaluation()
+    if not lock or not evaluation or path != release / "model.pt":
+        return False
+    return (lock.get("checkpoint_sha") == digest(path) == checkpoint.get("checkpoint_sha", digest(path))
+            and evaluation.get("checkpoint_sha") == lock.get("checkpoint_sha")
+            and evaluation.get("release_lock_sha") == digest(release / "selection-lock.json"))
+
+
 async def decoded(request, file):
     try:
+        if file.content_type not in {"image/png", "image/jpeg"}:
+            raise HTTPException(415, "Use a PNG or JPEG image upload.")
         if int(request.headers.get("content-length", "0")) > MAX_BYTES + 65_536:
             raise HTTPException(413, "Upload exceeds 12 MiB")
         content = await file.read(MAX_BYTES+1)
@@ -225,6 +243,17 @@ def clinical_values(age, hba1c):
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+@app.get("/ready")
+def ready():
+    """Readiness is true only when the approved imported model can be served."""
+    try:
+        _, checkpoint = active_model()
+    except HTTPException as error:
+        return JSONResponse({"status": "unavailable", "detail": error.detail}, status_code=503)
+    return {"status": "ready", "version": checkpoint["version"],
+            "evaluation_available": current_evaluation() is not None}
 
 
 @app.get("/model")
@@ -321,19 +350,21 @@ async def explain_image(method: Literal["gradcam", "shap", "lime", "lime-clinica
                        (prediction_id, checkpoint["version"]))
     audit_action("explanation_generated", checkpoint["version"], prediction_id,
                  {"method": method, "class": result["class"]})
+    result["model_version"] = checkpoint["version"]
     return result
 
 
 @lru_cache(maxsize=1)
-def held_out(path, modified):
+def validation_samples(path, modified):
     frame = pd.read_csv(path)
-    return frame[frame.split == "test"].set_index("id_code")
+    # UI demos must not cause another inference pass over the held-out split.
+    return frame[frame.split == "validation"].set_index("id_code")
 
 
 def sample_frame():
     if not MANIFEST.is_file():
         raise HTTPException(404, "Split manifest pending")
-    return held_out(str(MANIFEST), MANIFEST.stat().st_mtime_ns)
+    return validation_samples(str(MANIFEST), MANIFEST.stat().st_mtime_ns)
 
 
 @app.get("/samples")
@@ -348,10 +379,10 @@ def samples(limit: int = Query(24, ge=1, le=100)):
 def sample_image(sample: str):
     frame = sample_frame()
     if sample not in frame.index:
-        raise HTTPException(404, "Held-out image unavailable")
+        raise HTTPException(404, "Validation image unavailable")
     path = DATA / "train_images" / Path(frame.loc[sample, "file"]).name
     if not path.is_file():
-        raise HTTPException(404, "Held-out image unavailable")
+        raise HTTPException(404, "Validation image unavailable")
     return FileResponse(path, media_type="image/png")
 
 
@@ -407,6 +438,13 @@ def error_explanation(name: str):
     return data
 
 
+@app.get("/explanations/supplementary")
+def supplementary_explanations():
+    """Validation-only multimodal explanation evidence; never selected-model evidence."""
+    summary = read_json(ARTIFACTS / "final" / "supplementary-clinical-explanation-summary.json")
+    return envelope(summary)
+
+
 @app.get("/registry")
 def registry():
     if not (ARTIFACTS / "mlflow.sqlite").exists() and "MLFLOW_TRACKING_URI" not in os.environ:
@@ -418,6 +456,24 @@ def registry():
         return envelope([{"version": item.version, "aliases": item.aliases, "tags": item.tags} for item in items])
     except ImportError:
         return envelope(None)
+
+
+@app.get("/mlops/status")
+def mlops_status():
+    """Allowlisted local MLOps state; no filesystem or credential disclosure."""
+    payload = {"mlflow_tracking": "unavailable", "runs": 0, "registered_models": 0,
+               "release_lock": (ARTIFACTS / "v2-release" / "selection-lock.json").is_file(),
+               "dvc_pipeline": Path("dvc.yaml").is_file(), "ci_workflow": Path(".github/workflows/ci.yml").is_file()}
+    try:
+        from retinaiq.operations import tracking
+        client = tracking().MlflowClient()
+        experiments = client.search_experiments()
+        payload["mlflow_tracking"] = "local"
+        payload["runs"] = sum(len(client.search_runs([item.experiment_id])) for item in experiments)
+        payload["registered_models"] = len(client.search_registered_models())
+    except (ImportError, OSError, RuntimeError):
+        pass
+    return envelope(payload)
 
 
 @app.get("/audit")

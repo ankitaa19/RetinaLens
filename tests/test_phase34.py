@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 
 from retinaiq.metrics import operating_metrics, summarize, validation_cutoff
-from retinaiq.trained_bundle import INDEX, REQUIRED, import_bundle
+from retinaiq.trained_bundle import INDEX, REQUIRED, SUPPLEMENTARY_SUMMARY, import_bundle
 
 
 def test_review_preserves_false_negatives_in_full_metrics():
@@ -75,11 +75,13 @@ def test_import_verified_fixture_and_cpu_inference(tmp_path, monkeypatch):
                                     validation_sha=digest(validation))))
     (source / FINAL / "evaluation.json").write_text(json.dumps(dict(
         fields, split="test", after={"count": 1}, release_lock_sha=digest(lock))))
+    (source / FINAL / "supplementary-clinical-explanation-summary.json").write_text(json.dumps(
+        {"kind": "supplementary_validation_multimodal", "split": "validation"}))
     data = {"id_code": ["heldout"], "diagnosis": [2]}
     for prefix in ("original_probability_", "probability_"):
         data.update({f"{prefix}{grade}": [.2] for grade in range(5)})
     pd.DataFrame(data).to_csv(source / FINAL / "predictions.csv", index=False)
-    members = set(REQUIRED)
+    members = set(REQUIRED) | {SUPPLEMENTARY_SUMMARY}
     for name in ("mobile", "efficient", "resnet"):
         for variant in ("baseline", "enhanced", "multimodal"):
             members.add(f"artifacts/runs/{name}-{variant}/validation.json")

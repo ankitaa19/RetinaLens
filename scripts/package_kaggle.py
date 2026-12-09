@@ -9,7 +9,7 @@ from retinaiq.preflight import V2_MANIFEST, approved_policy
 FILES = (
     "retinaiq/__init__.py", "retinaiq/images.py", "retinaiq/study.py", "retinaiq/models.py",
     "retinaiq/train.py", "retinaiq/metrics.py", "retinaiq/evaluate.py", "retinaiq/explain.py",
-    "retinaiq/preflight.py", "retinaiq/kaggle_release.py", "retinaiq/trained_bundle.py", "retinaiq/environment.py", "retinaiq/release_review.py",
+    "retinaiq/preflight.py", "retinaiq/kaggle_release.py", "retinaiq/trained_bundle.py", "retinaiq/environment.py", "retinaiq/release_review.py", "retinaiq/supplementary_explanations.py",
     "configs/kaggle.json", "configs/kaggle-selection.json", "configs/kaggle-smoke-v2.json",
     "configs/dataset-v2.json",
     "configs/clinical-features-provenance.json", "data/manifests/checksums.json",

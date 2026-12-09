@@ -35,7 +35,7 @@ This stage cannot be safely combined with held-out evaluation because the lock d
 
 Upload the following two archives as separate private Kaggle Dataset inputs. Do not upload APTOS images or secrets.
 
-- `artifacts/kaggle/RetinaIQ-Kaggle-Final-v2.zip`
+- `artifacts/kaggle/RetinaIQ-Kaggle-Final-v3.zip`
 - `artifacts/kaggle/RetinaIQ-release-review.zip`
 
 Attach the private Dataset containing the completed `RetinaIQ-v2-session.zip` and the official APTOS competition input. Import `notebooks/retinaiq-kaggle-v2.ipynb`, then set:
@@ -51,11 +51,11 @@ CONFIRMED_LOCK_SHA256 = "<the human-reviewed SHA-256>"
 FULL_FILE_VERIFICATION = True
 ```
 
-Use a single T4 as configured. The second GPU remains unused by design. The notebook verifies the runtime, frozen manifest, recovery artifacts and lock. It then evaluates the selected locked checkpoint once on the held-out partition, creates the locked count of explanations and exports `/kaggle/working/RetinaIQ-trained.zip`. If any integrity check fails, stop and retain the output for investigation. Do not retry evaluation against a changed lock.
+Use a single T4 as configured. The second GPU remains unused by design. The notebook verifies the runtime, frozen manifest, recovery artifacts and lock. It then evaluates the selected locked checkpoint once on the held-out partition, creates the locked count of explanations and exports `/kaggle/working/RetinaIQ-trained.zip`. If the release winner is image-only, it separately selects the highest-ranked eligible multimodal candidate from validation evidence only and generates supplementary clinical SHAP and LIME evidence on validation rows. Every explanation records its model identity and split. If any integrity check fails, stop and retain the output for investigation. Do not retry evaluation against a changed lock.
 
 ## Expected final export
 
-`RetinaIQ-trained.zip` contains the selected checkpoint, release lock, validation calibration report and predictions, candidate-comparison report and nine validation reports, held-out metrics and figure, predictions, structured error records, any locked Grad-CAM, LIME and clinical SHAP JSON explanation artifacts, efficiency and MLflow-compatible summaries, model provenance metadata and SHA-256 checksums. It excludes raw images, labels CSVs, cached packages, source secrets and unrelated checkpoints. The selected checkpoint is retained because it is necessary for local compatibility verification. Comparison checkpoints are deliberately excluded to keep the academic evidence archive compact and avoid unnecessary distribution of trained derivatives. Their validation reports and immutable digests remain included.
+`RetinaIQ-trained.zip` contains the selected checkpoint, release lock, validation calibration report and predictions, candidate-comparison report, majority and clinical-only baseline evidence, and nine validation reports. It also contains held-out metrics and figure, predictions, structured error records, `explanation-summary.json`, any locked Grad-CAM, LIME and clinical SHAP JSON explanation artifacts, supplementary validation-only clinical explanations when needed, efficiency and MLflow-compatible summaries, model provenance and model-card metadata, and SHA-256 checksums. It excludes raw images, labels CSVs, cached packages, source secrets and unrelated checkpoints. The selected checkpoint is retained because it is necessary for local compatibility verification. Comparison checkpoints are deliberately excluded to keep the academic evidence archive compact and avoid unnecessary distribution of trained derivatives. Their validation reports and immutable digests remain included.
 
 ## Local work after import
 

@@ -21,6 +21,21 @@ test("navigates all dashboard sections and presents pending evaluation", async (
   await expect(page.getByText("Artifact pending.")).toBeVisible();
 });
 
+test("hash navigation survives direct load, refresh, and browser history", async ({ page }) => {
+  await page.goto("/#evaluation");
+  await expect(page.getByRole("heading", { name: "Evaluation Dashboard", exact: true })).toBeVisible();
+  await expect(page.getByRole("navigation").getByRole("link", { name: "Evaluation Dashboard", exact: true }))
+    .toHaveAttribute("aria-current", "page");
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Evaluation Dashboard", exact: true })).toBeVisible();
+  await page.getByRole("navigation").getByRole("link", { name: "Error Analysis", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Error Analysis", exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "Evaluation Dashboard", exact: true })).toBeVisible();
+  await page.goForward();
+  await expect(page.getByRole("heading", { name: "Error Analysis", exact: true })).toBeVisible();
+});
+
 test("allows quality assessment while a model is unavailable", async ({ page }) => {
   await page.goto("/#screening");
   await expect(page.getByText("Prediction unavailable.", { exact: false })).toBeVisible();

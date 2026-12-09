@@ -1,4 +1,4 @@
-# RetinaIQ — Integrated academic report
+# RetinaLens — Integrated academic report
 
 The current experimental evidence is limited to v2 statistical baselines. The academic pipeline is ready for the private GPU comparison, validation calibration and separately confirmed held-out evaluation.
 
@@ -8,7 +8,7 @@ The current experimental evidence is limited to v2 statistical baselines. The ac
 
 ## Research aim
 
-RetinaIQ studies a screening-support workflow for diabetic retinopathy using fundus photographs and two simulated covariates. The engineering question is whether a lightweight retinal classifier can be trained, calibrated, explained and deployed reproducibly within limited resources. The scientific question is how architecture, preprocessing and fusion affect grade agreement, referable disease recall and computation. The simulation enables an end-to-end exercise in missing-value handling, feature provenance and multimodal explanations. It also establishes a useful negative control because age and HbA1c are generated independently of the target. The prototype supports academic examination of a clinical workflow. It has no prospective validation or approval for decisions about patient care.
+RetinaLens is the user-facing product name for the RetinaIQ research workflow. It studies a screening-support workflow for diabetic retinopathy using fundus photographs and two simulated covariates. The engineering question is whether a lightweight retinal classifier can be trained, calibrated, explained and deployed reproducibly within limited resources. The scientific question is how architecture, preprocessing and fusion affect grade agreement, referable disease recall and computation. The simulation enables an end-to-end exercise in missing-value handling, feature provenance and multimodal explanations. It also establishes a useful negative control because age and HbA1c are generated independently of the target. The prototype supports academic examination of a clinical workflow. It has no prospective validation or approval for decisions about patient care.
 
 ## Dataset and integrity
 

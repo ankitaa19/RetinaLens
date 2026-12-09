@@ -6,7 +6,7 @@
 - GPU trainer with explicit CUDA subprocess initialization, AMP, atomic checkpoints, epoch-boundary resume, finite-loss guard, disk-space guard and validation-only candidate evidence.
 - Validation-only ranking, calibration, quality-review policy, release lock and explicit lock-digest confirmation before held-out evaluation.
 - Secure archive allowlisting, checksums, manifest and lock matching, exact held-out row validation and post-verification local CPU inference.
-- Grad-CAM, conditional SHAP, image and clinical LIME code paths. A Grad-CAM empty map is an unavailable-attention state and never an overlay.
+- Grad-CAM, conditional SHAP, image and clinical LIME code paths. A Grad-CAM empty map is an unavailable-attention state and never an overlay. An image-only release triggers a separately identified validation-only multimodal supplementary explanation pack.
 - Local-only API validation, bounded image uploads, unavailable-model behavior, audit events, action audit records, monitoring, MLflow registry gates, DVC metadata, Docker and CI definitions.
 - The ten-section frontend has pending/offline states and uses API artifacts instead of invented metrics.
 

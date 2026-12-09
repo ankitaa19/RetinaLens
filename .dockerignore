@@ -1,6 +1,6 @@
 *
-!requirements.txt
-!requirements-mlops.txt
+!requirements-runtime.txt
+!constraints.txt
 !retinaiq/
 !retinaiq/**
 !backend/
