@@ -12,8 +12,10 @@ services:
   - type: web
     name: retinalens-api
     runtime: python
-    plan: starter
-    buildCommand: pip install -c constraints.txt torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu && pip install -c constraints.txt -r requirements-runtime.txt
+    # Free is intentionally non-billable; it is not memory-qualified for the
+    # selected model. Choose a tested larger plan manually only after approval.
+    plan: free
+    buildCommand: sh scripts/install_cpu_runtime.sh
     startCommand: python -m uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /health
     envVars:

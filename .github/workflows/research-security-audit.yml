@@ -1,0 +1,20 @@
+name: RetinaLens Research Dependency Audit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "23 4 * * 1"
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sh scripts/install_cpu_runtime.sh
+      - run: pip install -c constraints.txt -r requirements-dev.txt -r requirements-mlops.txt pip-audit
+      # This intentionally fails while an upstream DiskCache remediation is unavailable;
+      # it is a visible research-environment finding, not suppressed in production CI.
+      - run: pip-audit

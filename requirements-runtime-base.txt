@@ -1,0 +1,19 @@
+# Runtime dependencies resolved only from the official PyPI index.
+numpy==2.2.6
+pandas==2.2.3
+opencv-python-headless==4.12.0.88
+Pillow==13.0.0
+scikit-learn==1.7.1
+scipy==1.15.3
+fastapi==0.165.2
+uvicorn==0.35.0
+python-multipart==0.0.34
+starlette==1.10.0
+lime==0.2.0.1
+# PyTorch runtime dependencies installed before CPU-only wheels (--no-deps).
+filelock>=4.3.3
+typing-extensions>=4.10
+networkx>=3.2
+jinja2>=3.1
+fsspec>=2024.2
+sympy>=1.13

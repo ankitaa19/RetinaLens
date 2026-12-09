@@ -1,6 +1,8 @@
 *
 !requirements-runtime.txt
+!requirements-runtime-base.txt
 !constraints.txt
+!scripts/install_cpu_runtime.sh
 !retinaiq/
 !retinaiq/**
 !backend/

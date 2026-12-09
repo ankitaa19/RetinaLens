@@ -1,6 +1,6 @@
 # RetinaLens final project completion report
 
-**Audit date:** 2026-12-09  
+**Audit date:** 2026-12-09
 **Verdict:** **PASS WITH LIMITATIONS** — local integration, evidence reporting,
 and repository safeguards passed the checks below. This is not a clinically
 validated or approved diagnostic system.
@@ -165,3 +165,21 @@ The source repository deliberately contains no model/data serving bundle, so a
 hosted API will report model unavailable until lawful private artifact delivery
 and a larger-memory hosting decision are approved. See
 `docs/render-deployment-guide.md`.
+
+## CI dependency-resolution correction
+
+The original backend CI passed `--index-url https://download.pytorch.org/whl/cpu`
+while resolving every dependency, causing secure `filelock` resolution to fail.
+`scripts/install_cpu_runtime.sh` now installs ordinary runtime dependencies and
+security floors from PyPI, then installs only `torch==2.15.0` and
+`torchvision==0.29.2` from the official CPU wheel index with `--no-deps`, then
+runs `pip check`. An isolated Python 3.12 environment verified filelock 4.4.1,
+setuptools 84.2.1, CPU Torch/Torchvision imports, `torch.cuda.is_available()==False`,
+and a clean runtime `pip-audit`. Linux CPython 3.12 wheel download verification
+also found the official `manylinux_2_28_x86_64` CPU wheels; no Linux container
+execution was available.
+
+Main CI now has a clean `runtime-security` job and a full research/test `backend`
+job. A separate scheduled/manual research audit intentionally surfaces (rather
+than suppresses) the unresolved transitive DiskCache finding. Remote GitHub
+Actions has not yet run this correction, so its success is not claimed.

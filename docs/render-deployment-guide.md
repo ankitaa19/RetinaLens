@@ -6,7 +6,9 @@ Deploy the Next.js dashboard and FastAPI service as separate services. The
 frontend can use Render Free; the selected ResNet50 backend is **not verified
 for Render Free**: local peak process memory was 568,836,096 bytes (about
 542 MiB), above the 512 MiB limit. Use a larger service only after explicit
-approval and a hosted-memory test. No Render service, artifact upload, billing
+approval and a hosted-memory test. The Blueprint deliberately defaults the API
+to the non-billable Free plan rather than selecting a paid tier automatically.
+No Render service, artifact upload, billing
 connection, or deployment was created by this project.
 
 The repository intentionally excludes APTOS images, model weights, trained ZIPs,
@@ -21,7 +23,7 @@ Without the verified imported bundle, `/health` is available and `/ready` return
 
 - Frontend build: `npm ci && NEXT_PUBLIC_RETINA_API=$NEXT_PUBLIC_RETINA_API npm run build`
 - Frontend start: `npm run start -- --hostname 0.0.0.0 --port $PORT`
-- API build: `pip install -c constraints.txt torch==2.15.0 torchvision==0.29.2 --index-url https://download.pytorch.org/whl/cpu && pip install -c constraints.txt -r requirements-runtime.txt`
+- API build: `sh scripts/install_cpu_runtime.sh` (ordinary packages from PyPI; only CPU Torch wheels from the official PyTorch index)
 - API start: `python -m uvicorn backend.main:app --host 0.0.0.0 --port $PORT --workers 1`
 - API health check: `/health`
 - Frontend `NEXT_PUBLIC_RETINA_API`: the exact HTTPS API URL
